@@ -57,18 +57,38 @@ def moon(today: date):
             return emoji, f"月齢 {age:.1f}（{name}）"
 
 
+RAIN_THRESHOLD = 30  # 降水確率がこれ未満なら、雨・雪とは書かない
+
+
+def cloud_code(cover):
+    """平均の雲の量（%）から、晴れ〜くもりの天気コードを返す。"""
+    if cover is None:
+        return 3
+    if cover <= 20:
+        return 0
+    if cover <= 50:
+        return 1
+    if cover <= 80:
+        return 2
+    return 3
+
+
 def weather():
     url = (
         "https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.6917"
-        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,cloud_cover_mean"
         "&timezone=Asia%2FTokyo&forecast_days=1"
     )
     try:
         with urllib.request.urlopen(url, timeout=15) as res:
             d = json.load(res)["daily"]
-        emoji, text = WEATHER.get(d["weather_code"][0], ("🌡", "不明"))
-        hi, lo = round(d["temperature_2m_max"][0]), round(d["temperature_2m_min"][0])
+        code = d["weather_code"][0]
         rain = d["precipitation_probability_max"][0]
+        # weather_code は「その日でいちばん悪い時間」の天気。降水確率が低い日は、雨や雪と書かず雲の量で決める
+        if code >= 51 and rain is not None and rain < RAIN_THRESHOLD:
+            code = cloud_code(d.get("cloud_cover_mean", [None])[0])
+        emoji, text = WEATHER.get(code, ("🌡", "不明"))
+        hi, lo = round(d["temperature_2m_max"][0]), round(d["temperature_2m_min"][0])
         line = f"{emoji} 東京：{text}　最高 {hi}℃ / 最低 {lo}℃"
         if rain is not None:
             line += f"　降水確率 {rain}%"
