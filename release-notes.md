@@ -1,1 +1,3 @@
-# Daily Release
+# Daily Release v2026.12.23
+
+今日も 1 日ぶんのリリースです。通算 1 日目。
